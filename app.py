@@ -9,9 +9,6 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-# ==============================================================================
-# 1. НАСТРОЙКА СТРАНИЦЫ
-# ==============================================================================
 st.set_page_config(
     page_title="WildZon(e) — Аналитика и юнит-экономика маркетплейсов",
     layout="wide",
@@ -22,110 +19,95 @@ EMBEDDED_LOGO_URI = "data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAB4AAAAQ4CAYA
 
 
 def get_logo_uri() -> str:
-    """Возвращает логотип WildZon(e) из локального файла рядом со скриптом или встроенную копию."""
     base_dir = Path(__file__).resolve().parent
-    for fname in ("image_581911.jpg", "wildzone_logo.jpg", "wildzone_logo.png"):
-        candidate = base_dir / fname
-        if candidate.is_file():
-            mime = "image/png" if candidate.suffix.lower() == ".png" else "image/jpeg"
-            raw = base64.b64encode(candidate.read_bytes()).decode("ascii")
-            return f"data:{mime};base64,{raw}"
+    for rel in ("assets/logo.jpg", "assets/logo.png", "logo.jpg", "logo.png", "image_581911.jpg"):
+        p = base_dir / rel
+        if p.is_file():
+            mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
+            return f"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode('ascii')}"
     return EMBEDDED_LOGO_URI
 
 
-# ==============================================================================
-# 2. ТЕМА (СВЕТЛАЯ / ТЁМНАЯ), СПОКОЙНЫЙ ДЕЛОВОЙ СТИЛЬ И КНОПКИ «ТВЁРДОЕ СТЕКЛО»
-# ==============================================================================
 def inject_styles(dark_mode: bool) -> None:
     if dark_mode:
-        p = {
-            "bg": "#0F131A",
-            "sidebar": "#151B24",
-            "card": "#19202C",
-            "border": "#2A3446",
-            "text": "#EDF2F7",
-            "muted": "#94A3B8",
-            "wb": "#9333EA",
-            "ozon": "#2563EB",
-            "ok": "#10B981",
-            "warn": "#D97706",
-            "bad": "#EF4444",
-            "pill_bg": "rgba(16, 185, 129, 0.12)",
-            "pill_text": "#34D399",
-            "pill_border": "rgba(16, 185, 129, 0.28)",
-            "glass_bg": "rgba(255, 255, 255, 0.05)",
-            "glass_bg_hover": "rgba(255, 255, 255, 0.10)",
-            "glass_border": "rgba(255, 255, 255, 0.14)",
-            "glass_top": "rgba(255, 255, 255, 0.28)",
-            "glass_shadow": "0 3px 10px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.18)",
-            "glass_shadow_hover": "0 6px 16px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.30)",
-            "primary_glass_bg": "linear-gradient(135deg, rgba(126, 34, 206, 0.82), rgba(0, 91, 255, 0.82))",
-            "primary_glass_hover": "linear-gradient(135deg, rgba(126, 34, 206, 0.94), rgba(0, 91, 255, 0.94))",
-        }
+        bg = "#0F131A"
+        sidebar = "#151B24"
+        card = "#19202C"
+        border = "#2A3446"
+        text = "#EDF2F7"
+        muted = "#94A3B8"
+        wb = "#9333EA"
+        ozon = "#2563EB"
+        ok = "#10B981"
+        warn = "#D97706"
+        bad = "#EF4444"
+        pill_bg = "rgba(16, 185, 129, 0.14)"
+        pill_text = "#34D399"
+        pill_border = "rgba(16, 185, 129, 0.30)"
+        glass_bg = "rgba(255, 255, 255, 0.06)"
+        glass_bg_hover = "rgba(255, 255, 255, 0.12)"
+        glass_border = "rgba(255, 255, 255, 0.15)"
+        glass_top = "rgba(255, 255, 255, 0.30)"
+        glass_shadow = "0 3px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.20)"
+        glass_shadow_hover = "0 6px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32)"
+        primary_glass_bg = "linear-gradient(135deg, rgba(126, 34, 206, 0.85), rgba(0, 91, 255, 0.85))"
+        primary_glass_hover = "linear-gradient(135deg, rgba(147, 51, 234, 0.95), rgba(37, 99, 235, 0.95))"
     else:
-        p = {
-            "bg": "#F6F7F9",
-            "sidebar": "#FFFFFF",
-            "card": "#FFFFFF",
-            "border": "#E4E8EE",
-            "text": "#18202C",
-            "muted": "#64748B",
-            "wb": "#7E22CE",
-            "ozon": "#005BFF",
-            "ok": "#059669",
-            "warn": "#D97706",
-            "bad": "#DC2626",
-            "pill_bg": "#ECFDF5",
-            "pill_text": "#065F46",
-            "pill_border": "#A7F3D0",
-            "glass_bg": "rgba(255, 255, 255, 0.78)",
-            "glass_bg_hover": "rgba(255, 255, 255, 0.95)",
-            "glass_border": "rgba(24, 32, 44, 0.12)",
-            "glass_top": "rgba(255, 255, 255, 0.95)",
-            "glass_shadow": "0 2px 8px rgba(24, 32, 44, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95)",
-            "glass_shadow_hover": "0 5px 14px rgba(24, 32, 44, 0.09), inset 0 1px 0 rgba(255, 255, 255, 1)",
-            "primary_glass_bg": "linear-gradient(135deg, rgba(126, 34, 206, 0.88), rgba(0, 91, 255, 0.88))",
-            "primary_glass_hover": "linear-gradient(135deg, rgba(126, 34, 206, 0.98), rgba(0, 91, 255, 0.98))",
-        }
+        bg = "#F6F7F9"
+        sidebar = "#FFFFFF"
+        card = "#FFFFFF"
+        border = "#E4E8EE"
+        text = "#18202C"
+        muted = "#64748B"
+        wb = "#7E22CE"
+        ozon = "#005BFF"
+        ok = "#059669"
+        warn = "#D97706"
+        bad = "#DC2626"
+        pill_bg = "#ECFDF5"
+        pill_text = "#065F46"
+        pill_border = "#A7F3D0"
+        glass_bg = "rgba(255, 255, 255, 0.82)"
+        glass_bg_hover = "rgba(255, 255, 255, 0.98)"
+        glass_border = "rgba(24, 32, 44, 0.14)"
+        glass_top = "rgba(255, 255, 255, 0.98)"
+        glass_shadow = "0 2px 8px rgba(24, 32, 44, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95)"
+        glass_shadow_hover = "0 5px 14px rgba(24, 32, 44, 0.10), inset 0 1px 0 rgba(255, 255, 255, 1)"
+        primary_glass_bg = "linear-gradient(135deg, rgba(126, 34, 206, 0.90), rgba(0, 91, 255, 0.90))"
+        primary_glass_hover = "linear-gradient(135deg, rgba(126, 34, 206, 1.0), rgba(0, 91, 255, 1.0))"
 
     st.markdown(
         f"""
         <style>
           @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
-          .stApp {
-            background-color: {p["bg"]};
-            color: {p["text"]};
+          .stApp {{
+            background-color: {bg};
+            color: {text};
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-          }
-
-          header[data-testid="stHeader"] {
-            background-color: {p["bg"]};
-            border-bottom: 1px solid {p["border"]};
-          }
-
-          .block-container {
+          }}
+          header[data-testid="stHeader"] {{
+            background-color: {bg};
+            border-bottom: 1px solid {border};
+          }}
+          .block-container {{
             padding-top: 1.25rem;
             padding-bottom: 2.5rem;
             max-width: 1440px;
-          }
-
-          /* Сайдбар */
-          section[data-testid="stSidebar"] {
-            background-color: {p["sidebar"]};
-            border-right: 1px solid {p["border"]};
-          }
-          section[data-testid="stSidebar"] * {
-            color: {p["text"]};
-          }
+          }}
+          section[data-testid="stSidebar"] {{
+            background-color: {sidebar};
+            border-right: 1px solid {border};
+          }}
+          section[data-testid="stSidebar"] * {{
+            color: {text};
+          }}
           section[data-testid="stSidebar"] .stCaption,
-          section[data-testid="stSidebar"] label p {
-            color: {p["muted"]} !important;
+          section[data-testid="stSidebar"] label p {{
+            color: {muted} !important;
             font-size: 13px;
-          }
-
-          /* Шапка и логотип WildZon(e) */
-          .page-header {
+          }}
+          .page-header {{
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -133,128 +115,125 @@ def inject_styles(dark_mode: bool) -> None:
             gap: 16px;
             padding-bottom: 14px;
             margin-bottom: 18px;
-            border-bottom: 1px solid {p["border"]};
-          }
-          .header-left {
+            border-bottom: 1px solid {border};
+          }}
+          .header-left {{
             display: flex;
             align-items: center;
-            gap: 18px;
+            gap: 16px;
             flex-wrap: wrap;
-          }
-          .header-divider {
+          }}
+          .header-divider {{
             width: 1px;
             height: 44px;
-            background: {p["border"]};
-          }
-          .logo-box {
+            background: {border};
+          }}
+          .logo-box {{
             display: inline-flex;
             align-items: center;
             padding: 4px 10px;
             border-radius: 8px;
             background: #FFFFFF;
-            border: 1px solid {p["border"]};
-          }
-          .logo-box img {
-            height: 48px;
+            border: 1px solid {border};
+          }}
+          .logo-box img {{
+            height: 46px;
             width: auto;
             display: block;
             object-fit: contain;
-          }
-
-          .page-title {
+          }}
+          .logo-fallback {{
+            font-weight: 800;
+            font-size: 22px;
+            color: {wb};
+          }}
+          .logo-fallback span {{
+            color: {ozon};
+          }}
+          .page-title {{
             font-size: 18px;
             font-weight: 600;
-            color: {p["text"]};
+            color: {text};
             margin: 0;
-          }
-          .page-subtitle {
+          }}
+          .page-subtitle {{
             font-size: 12.5px;
-            color: {p["muted"]};
+            color: {muted};
             margin: 3px 0 0 0;
-          }
-
-          .etl-pill {
+          }}
+          .etl-pill {{
             display: inline-flex;
             align-items: center;
-            gap: 6px;
             padding: 6px 12px;
             border-radius: 8px;
             font-size: 12px;
             font-weight: 500;
-            background: {p["pill_bg"]};
-            color: {p["pill_text"]};
-            border: 1px solid {p["pill_border"]};
-          }
-
-          /* Карточки KPI */
-          .kpi-card {
-            background: {p["card"]};
-            border: 1px solid {p["border"]};
+            background: {pill_bg};
+            color: {pill_text};
+            border: 1px solid {pill_border};
+          }}
+          .kpi-card {{
+            background: {card};
+            border: 1px solid {border};
             border-radius: 8px;
             padding: 14px 16px;
             height: 100%;
-          }
-          .kpi-card-wb { border-top: 3px solid {p["wb"]}; }
-          .kpi-card-ok { border-top: 3px solid {p["ok"]}; }
-          .kpi-card-warn { border-top: 3px solid {p["warn"]}; }
-          .kpi-card-bad { border-top: 3px solid {p["bad"]}; }
-          .kpi-card-ozon { border-top: 3px solid {p["ozon"]}; }
-
-          .kpi-label {
+          }}
+          .kpi-card-wb {{ border-top: 3px solid {wb}; }}
+          .kpi-card-ok {{ border-top: 3px solid {ok}; }}
+          .kpi-card-warn {{ border-top: 3px solid {warn}; }}
+          .kpi-card-bad {{ border-top: 3px solid {bad}; }}
+          .kpi-card-ozon {{ border-top: 3px solid {ozon}; }}
+          .kpi-label {{
             font-size: 11.5px;
             font-weight: 600;
-            color: {p["muted"]};
+            color: {muted};
             text-transform: uppercase;
             letter-spacing: 0.03em;
             margin-bottom: 6px;
-          }
-          .kpi-value {
+          }}
+          .kpi-value {{
             font-size: 23px;
             font-weight: 700;
-            color: {p["text"]};
+            color: {text};
             font-variant-numeric: tabular-nums;
             line-height: 1.2;
-          }
-          .kpi-sub {
+          }}
+          .kpi-sub {{
             font-size: 12px;
-            color: {p["muted"]};
+            color: {muted};
             margin-top: 6px;
-          }
-
-          /* Заголовки секций */
-          .section-title {
+          }}
+          .section-title {{
             font-size: 15px;
             font-weight: 600;
-            color: {p["text"]};
+            color: {text};
             margin: 22px 0 8px 0;
-          }
-          .section-note {
+          }}
+          .section-note {{
             font-size: 12px;
-            color: {p["muted"]};
+            color: {muted};
             margin: -4px 0 12px 0;
-          }
-
-          /* КНОПКИ «ТВЁРДОЕ СТЕКЛО» */
+          }}
           .stButton > button,
-          .stDownloadButton > button {
+          .stDownloadButton > button {{
             position: relative;
             overflow: hidden;
-            background: {p["glass_bg"]} !important;
-            color: {p["text"]} !important;
-            border: 1px solid {p["glass_border"]} !important;
-            border-top-color: {p["glass_top"]} !important;
+            background: {glass_bg} !important;
+            color: {text} !important;
+            border: 1px solid {glass_border} !important;
+            border-top-color: {glass_top} !important;
             border-radius: 8px !important;
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
-            box-shadow: {p["glass_shadow"]} !important;
+            box-shadow: {glass_shadow} !important;
             font-weight: 600 !important;
             font-size: 13px !important;
             padding: 0.52rem 0.95rem !important;
             transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease !important;
-          }
-
+          }}
           .stButton > button::before,
-          .stDownloadButton > button::before {
+          .stDownloadButton > button::before {{
             content: "";
             position: absolute;
             top: 0;
@@ -270,103 +249,80 @@ def inject_styles(dark_mode: bool) -> None:
             transform: skewX(-18deg);
             transition: left 0.45s ease;
             pointer-events: none;
-          }
-
+          }}
           .stButton > button:hover::before,
-          .stDownloadButton > button:hover::before {
+          .stDownloadButton > button:hover::before {{
             left: 135%;
-          }
-
+          }}
           .stButton > button:hover,
-          .stDownloadButton > button:hover {
-            background: {p["glass_bg_hover"]} !important;
+          .stDownloadButton > button:hover {{
+            background: {glass_bg_hover} !important;
             transform: translateY(-1px);
-            box-shadow: {p["glass_shadow_hover"]} !important;
-          }
-
+            box-shadow: {glass_shadow_hover} !important;
+          }}
           .stButton > button:active,
-          .stDownloadButton > button:active {
+          .stDownloadButton > button:active {{
             transform: translateY(0.5px) scale(0.99) !important;
-          }
-
+          }}
           .stDownloadButton > button[kind="primary"],
-          .stButton > button[kind="primary"] {
-            background: {p["primary_glass_bg"]} !important;
+          .stButton > button[kind="primary"] {{
+            background: {primary_glass_bg} !important;
             color: #FFFFFF !important;
             border: 1px solid rgba(255, 255, 255, 0.24) !important;
             border-top-color: rgba(255, 255, 255, 0.45) !important;
-          }
+          }}
           .stDownloadButton > button[kind="primary"]:hover,
-          .stButton > button[kind="primary"]:hover {
-            background: {p["primary_glass_hover"]} !important;
+          .stButton > button[kind="primary"]:hover {{
+            background: {primary_glass_hover} !important;
             color: #FFFFFF !important;
-          }
-
-          /* Вкладки и таблицы */
-          .stTabs [data-baseweb="tab-list"] {
+          }}
+          .stTabs [data-baseweb="tab-list"] {{
             gap: 6px;
-            border-bottom: 1px solid {p["border"]};
-          }
-          .stTabs [data-baseweb="tab"] {
+            border-bottom: 1px solid {border};
+          }}
+          .stTabs [data-baseweb="tab"] {{
             background: transparent;
-            color: {p["muted"]};
+            color: {muted};
             font-size: 13px;
             font-weight: 500;
             padding: 8px 14px;
             border-radius: 6px 6px 0 0;
-          }
-          .stTabs [aria-selected="true"] {
-            color: {p["ozon"]} !important;
+          }}
+          .stTabs [aria-selected="true"] {{
+            color: {ozon} !important;
             font-weight: 600;
-          }
-
-          div[data-testid="stDataFrame"] {
-            background: {p["card"]};
-            border: 1px solid {p["border"]};
+          }}
+          div[data-testid="stDataFrame"] {{
+            background: {card};
+            border: 1px solid {border};
             border-radius: 8px;
             overflow: hidden;
-          }
+          }}
         </style>
         """,
         unsafe_allow_html=True,
     )
 
 
-# ==============================================================================
-# 3. АВТОПОИСК ФАЙЛОВ В РЕПОЗИТОРИИ
-# ==============================================================================
 def find_file(keyword: str, suffix: str) -> Optional[Path]:
     base_dir = Path(__file__).resolve().parent
     search_dirs = [
         base_dir,
         base_dir / "data",
         base_dir / "task",
-        base_dir.parent / "task",
-        base_dir.parent / "data",
+        base_dir / "wildzone-streamlit-repo" / "data",
         base_dir / "frontend" / "src" / "data",
-        base_dir.parent / "frontend" / "src" / "data",
     ]
     for folder in search_dirs:
         if not folder.exists():
             continue
         for file_path in folder.iterdir():
-            if (
-                file_path.is_file()
-                and file_path.suffix.lower() == suffix
-                and keyword.lower() in file_path.name.lower()
-            ):
+            if file_path.is_file() and file_path.suffix.lower() == suffix and keyword.lower() in file_path.name.lower():
                 return file_path
     return None
 
 
-# ==============================================================================
-# 4. ETL-ПАЙПЛАЙН И РАСЧЁТ 5 МЕТРИК ЮНИТ-ЭКОНОМИКИ
-# ==============================================================================
-def run_etl(
-    wb_df_raw: pd.DataFrame,
-    oz_df_raw: pd.DataFrame,
-    catalog: Dict,
-) -> Tuple[pd.DataFrame, Dict]:
+def run_etl(wb_df_raw: pd.DataFrame, oz_df_raw: pd.DataFrame, catalog: Dict) -> Tuple[pd.DataFrame, Dict]:
     products = catalog.get("products", [])
     prod_df = pd.DataFrame(products)
     wb_map = prod_df.set_index("wb_id")[["sku", "title", "category", "cost_price", "base_price"]].to_dict("index")
@@ -473,9 +429,6 @@ def run_etl(
     return unified, etl_report
 
 
-# ==============================================================================
-# 5. ДЕТЕКТОР АНОМАЛИЙ, СВОДКА SKU И ЭКСПОРТ EXCEL
-# ==============================================================================
 def detect_anomalies(df: pd.DataFrame, th: Dict[str, float]) -> pd.DataFrame:
     records: List[Dict] = []
     for r in df.itertuples(index=False):
@@ -585,11 +538,7 @@ def build_sku_summary(df: pd.DataFrame) -> pd.DataFrame:
     ]].rename(columns={"sku": "SKU", "marketplace": "Площадка", "title": "Товар"}).sort_values("Выручка, ₽", ascending=False)
 
 
-def build_excel_bytes(
-    sku_summary: pd.DataFrame,
-    anomalies_df: pd.DataFrame,
-    filtered_df: pd.DataFrame,
-) -> bytes:
+def build_excel_bytes(sku_summary: pd.DataFrame, anomalies_df: pd.DataFrame, filtered_df: pd.DataFrame) -> bytes:
     buffer = io.BytesIO()
     daily_export = filtered_df[[
         "date", "marketplace", "sku", "article", "title",
@@ -637,9 +586,6 @@ def render_kpi(col, label: str, value: str, sub: str, tone: str = "wb"):
     )
 
 
-# ==============================================================================
-# 6. ОСНОВНОЕ ПРИЛОЖЕНИЕ
-# ==============================================================================
 def main():
     with st.sidebar:
         dark_mode = st.toggle("Тёмная тема", value=False)
@@ -753,6 +699,11 @@ def main():
     )
     df = df_all.loc[mask].copy()
 
+    logo_html = (
+        f'<div class="logo-box"><img src="{logo_uri}" alt="WildZon(e)" /></div>'
+        if logo_uri
+        else '<div class="logo-fallback">Wild<span>Zon(e)</span></div>'
+    )
     etl_text = (
         f"ETL: {etl_report['total_out']}/{etl_report['total_in']} строк • "
         f"пробелов очищено: {etl_report['trimmed_spaces']} • потерь: {etl_report['lost_rows']}"
@@ -761,9 +712,7 @@ def main():
         f"""
         <div class="page-header">
           <div class="header-left">
-            <div class="logo-box">
-              <img src="{logo_uri}" alt="WildZon(e) — Дикая Зона" />
-            </div>
+            {logo_html}
             <div class="header-divider"></div>
             <div>
               <div class="page-title">Бизнес-аналитика и юнит-экономика маркетплейсов</div>
