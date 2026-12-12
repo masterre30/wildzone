@@ -1,4 +1,3 @@
-import base64
 import io
 import json
 from pathlib import Path
@@ -9,54 +8,56 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+# ==============================================================================
+# 1. НАСТРОЙКА СТРАНИЦЫ
+# ==============================================================================
 st.set_page_config(
-    page_title="WildZon(e) — Аналитика маркетплейсов",
+    page_title="WildZon(e) — Аналитика и юнит-экономика маркетплейсов",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-EMBEDDED_LOGO_URI = ""
 
-
-def get_logo_uri() -> str:
-    base_dir = Path(__file__).resolve().parent
-    for rel in ("logo.jpg", "assets/logo.jpg", "assets/logo.png", "logo.png"):
-        p = base_dir / rel
-        if p.is_file():
-            mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
-            return f"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode('ascii')}"
-    return EMBEDDED_LOGO_URI
-
-
-def inject_styles(dark_mode: bool) -> None:
+# ==============================================================================
+# 2. ТЕМА (СВЕТЛАЯ / ТЁМНАЯ), НОВОГОДНИЙ РЕЖИМ И КНОПКИ «ТВЁРДОЕ СТЕКЛО»
+# ==============================================================================
+def inject_styles(dark_mode: bool, new_year: bool) -> None:
     if dark_mode:
-        palette = {
+        p = {
             "bg": "#0D1117",
-            "sidebar": "#131822",
-            "card": "#181F2C",
-            "border": "#283244",
-            "text": "#F1F5F9",
-            "muted": "#94A3B8",
-            "wb": "#9333EA",
-            "ozon": "#2563EB",
+            "sidebar": "#131922",
+            "card": "#161D27",
+            "card_alt": "#1C2430",
+            "border": "#263040",
+            "text": "#F0F6FC",
+            "muted": "#8B949E",
+            "wb": "#A855F7",
+            "ozon": "#3B82F6",
             "ok": "#10B981",
             "warn": "#F59E0B",
-            "bad": "#EF4444",
-            "pill_bg": "#112820",
+            "bad": "#F87171",
+            "pill_bg": "rgba(16, 185, 129, 0.12)",
             "pill_text": "#34D399",
-            "pill_border": "#1B4D3E",
-            "tag_bg": "#281D3B",
-            "tag_text": "#E9D5FF",
-            "primary_bg": "#7E22CE",
-            "primary_hover": "#6B21A8",
+            "pill_border": "rgba(16, 185, 129, 0.30)",
+            "glass_bg": "rgba(255, 255, 255, 0.06)",
+            "glass_bg_hover": "rgba(255, 255, 255, 0.11)",
+            "glass_border": "rgba(255, 255, 255, 0.16)",
+            "glass_top": "rgba(255, 255, 255, 0.32)",
+            "glass_shadow": "0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22)",
+            "glass_shadow_hover": "0 8px 22px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.36)",
+            "primary_glass_bg": "linear-gradient(135deg, rgba(126, 34, 206, 0.78), rgba(0, 91, 255, 0.78))",
+            "primary_glass_hover": "linear-gradient(135deg, rgba(147, 51, 234, 0.90), rgba(37, 99, 235, 0.90))",
+            "ny_accent": "rgba(56, 189, 248, 0.12)",
+            "ny_border": "rgba(56, 189, 248, 0.35)",
         }
     else:
-        palette = {
-            "bg": "#F4F6F9",
+        p = {
+            "bg": "#F5F7FA",
             "sidebar": "#FFFFFF",
             "card": "#FFFFFF",
-            "border": "#E2E8F0",
-            "text": "#0F172A",
+            "card_alt": "#F9FAFB",
+            "border": "#E2E6ED",
+            "text": "#111827",
             "muted": "#64748B",
             "wb": "#7E22CE",
             "ozon": "#005BFF",
@@ -66,267 +67,322 @@ def inject_styles(dark_mode: bool) -> None:
             "pill_bg": "#ECFDF5",
             "pill_text": "#065F46",
             "pill_border": "#A7F3D0",
-            "tag_bg": "#F3E8FF",
-            "tag_text": "#581C87",
-            "primary_bg": "#7E22CE",
-            "primary_hover": "#6B21A8",
+            "glass_bg": "rgba(255, 255, 255, 0.72)",
+            "glass_bg_hover": "rgba(255, 255, 255, 0.92)",
+            "glass_border": "rgba(15, 23, 42, 0.12)",
+            "glass_top": "rgba(255, 255, 255, 0.95)",
+            "glass_shadow": "0 2px 10px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95)",
+            "glass_shadow_hover": "0 6px 18px rgba(15, 23, 42, 0.11), inset 0 1px 0 rgba(255, 255, 255, 1)",
+            "primary_glass_bg": "linear-gradient(135deg, rgba(126, 34, 206, 0.88), rgba(0, 91, 255, 0.88))",
+            "primary_glass_hover": "linear-gradient(135deg, rgba(126, 34, 206, 0.98), rgba(0, 91, 255, 0.98))",
+            "ny_accent": "rgba(224, 242, 254, 0.65)",
+            "ny_border": "rgba(125, 211, 252, 0.65)",
         }
 
-    css = """
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    ny_css = ""
+    if new_year:
+        ny_css = f"""
+        .page-header {{
+            background: {p["ny_accent"]};
+            border: 1px solid {p["ny_border"]};
+            border-radius: 10px;
+            padding: 14px 18px !important;
+        }}
+        .kpi-card {{
+            border-color: {p["ny_border"]};
+        }}
+        """
 
-      html, body, .stApp {
-        background-color: __BG__ !important;
-        color: __TEXT__ !important;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-      }
+    st.markdown(
+        f"""
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@800&family=Rubik+Dirt&display=swap');
 
-      /* Убираем верхнюю полосу Streamlit и лишний служебный хром */
-      header[data-testid="stHeader"],
-      [data-testid="stToolbar"],
-      [data-testid="stDecoration"],
-      [data-testid="stStatusWidget"],
-      .stDeployButton,
-      #MainMenu,
-      footer {
-        display: none !important;
-        visibility: hidden !important;
-        height: 0 !important;
-      }
+          .stApp {{
+            background-color: {p["bg"]};
+            color: {p["text"]};
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          }}
 
-      .block-container {
-        padding-top: 1.15rem !important;
-        padding-bottom: 2.5rem !important;
-        padding-left: 1.8rem !important;
-        padding-right: 1.8rem !important;
-        max-width: 1440px !important;
-      }
+          header[data-testid="stHeader"] {{
+            background-color: {p["bg"]};
+            border-bottom: 1px solid {p["border"]};
+          }}
 
-      /* Сайдбар */
-      section[data-testid="stSidebar"] {
-        background-color: __SIDEBAR__ !important;
-        border-right: 1px solid __BORDER__ !important;
-        min-width: 265px !important;
-        max-width: 295px !important;
-      }
-      section[data-testid="stSidebar"] .block-container {
-        padding-top: 1.15rem !important;
-        padding-left: 1.05rem !important;
-        padding-right: 1.05rem !important;
-      }
-      section[data-testid="stSidebar"] label p,
-      section[data-testid="stSidebar"] .stMarkdown p {
-        color: __TEXT__ !important;
-        font-size: 12.5px !important;
-      }
-      section[data-testid="stSidebar"] h4 {
-        font-size: 11px !important;
-        font-weight: 700 !important;
-        text-transform: uppercase !important;
-        letter-spacing: 0.06em !important;
-        color: __MUTED__ !important;
-        margin: 0.35rem 0 0.45rem 0 !important;
-      }
+          .block-container {{
+            padding-top: 1.3rem;
+            padding-bottom: 2.5rem;
+            max-width: 1440px;
+          }}
 
-      span[data-baseweb="tag"] {
-        background-color: __TAG_BG__ !important;
-        color: __TAG_TEXT__ !important;
-        border: 1px solid rgba(126, 34, 206, 0.2) !important;
-        border-radius: 6px !important;
-        font-size: 11.5px !important;
-        font-weight: 600 !important;
-        transition: transform 0.14s ease, background-color 0.14s ease !important;
-      }
-      span[data-baseweb="tag"]:hover {
-        transform: translateY(-1px) !important;
-      }
-      span[data-baseweb="tag"] span {
-        color: __TAG_TEXT__ !important;
-      }
+          /* Сайдбар */
+          section[data-testid="stSidebar"] {{
+            background-color: {p["sidebar"]};
+            border-right: 1px solid {p["border"]};
+          }}
+          section[data-testid="stSidebar"] * {{
+            color: {p["text"]};
+          }}
+          section[data-testid="stSidebar"] .stCaption,
+          section[data-testid="stSidebar"] label p {{
+            color: {p["muted"]} !important;
+            font-size: 13px;
+          }}
 
-      /* Шапка в стиле макета */
-      .wz-header {
-        background: __CARD__;
-        border: 1px solid __BORDER__;
-        border-radius: 10px;
-        padding: 14px 20px;
-        margin-bottom: 16px;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-      }
-      .wz-header-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 16px;
-      }
-      .wz-header-brand {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        flex-wrap: wrap;
-      }
-      .wz-logo-frame {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 8px;
-        padding: 4px 12px;
-        display: inline-flex;
-        align-items: center;
-      }
-      .wz-logo-frame img {
-        height: 46px;
-        width: auto;
-        display: block;
-        object-fit: contain;
-      }
-      .wz-logo-text-fallback {
-        font-size: 22px;
-        font-weight: 700;
-        color: __WB__;
-      }
-      .wz-logo-text-fallback span {
-        color: __OZON__;
-      }
-      .wz-vdiv {
-        width: 1px;
-        height: 36px;
-        background: __BORDER__;
-      }
-      .wz-main-title {
-        font-size: 18px;
-        font-weight: 700;
-        color: __TEXT__;
-        margin: 0;
-        letter-spacing: -0.015em;
-      }
-      .wz-seller-box {
-        text-align: right;
-      }
-      .wz-seller-name {
-        font-size: 13.5px;
-        font-weight: 700;
-        color: __TEXT__;
-      }
-      .wz-seller-mp {
-        font-size: 11.5px;
-        color: __MUTED__;
-        margin-top: 1px;
-      }
+          /* Шапка и логотип WildZon(e) */
+          .page-header {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid {p["border"]};
+          }}
+          .header-left {{
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex-wrap: wrap;
+          }}
+          .header-divider {{
+            width: 1px;
+            height: 40px;
+            background: {p["border"]};
+          }}
 
-      .wz-header-meta {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-top: 12px;
-        padding-top: 11px;
-        border-top: 1px solid __BORDER__;
-      }
-      .wz-period-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        font-weight: 600;
-        color: __TEXT__;
-        background: __BG__;
-        border: 1px solid __BORDER__;
-        border-radius: 7px;
-        padding: 5px 11px;
-      }
-      .wz-etl-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        font-weight: 600;
-        background: __PILL_BG__;
-        color: __PILL_TEXT__;
-        border: 1px solid __PILL_BORDER__;
-        border-radius: 7px;
-        padding: 5px 12px;
-      }
+          /* Текстовый логотип WildZon(e) + рваная подпись ДИКАЯ ЗОНА + анимация */
+          .wz-logo {{
+            display: inline-flex;
+            flex-direction: column;
+            align-items: flex-start;
+            line-height: 1;
+            user-select: none;
+          }}
+          .wz-wordmark {{
+            display: inline-flex;
+            align-items: baseline;
+            font-family: 'Nunito', sans-serif;
+            font-size: 30px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+          }}
+          .wz-wild {{
+            color: {p["wb"]};
+            display: inline-block;
+            animation: wildFloat 3.4s ease-in-out infinite;
+          }}
+          .wz-zon {{
+            color: {p["ozon"]};
+            display: inline-block;
+            animation: zonFloat 3.4s ease-in-out infinite;
+          }}
+          .wz-sub {{
+            margin-top: 3px;
+            font-family: 'Rubik Dirt', cursive, sans-serif;
+            font-size: 12px;
+            letter-spacing: 0.10em;
+            text-transform: uppercase;
+            display: inline-block;
+            transform: skewX(-10deg);
+          }}
+          .wz-sub-w {{ color: {p["wb"]}; }}
+          .wz-sub-z {{ color: {p["ozon"]}; margin-left: 5px; }}
 
-      /* Карточки метрик с лёгкой анимацией при наведении */
-      .wz-card {
-        background: __CARD__;
-        border: 1px solid __BORDER__;
-        border-radius: 10px;
-        padding: 15px 16px;
-        height: 100%;
-        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-      }
-      .wz-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
-      }
-      .wz-card-wb { border-top: 3px solid __WB__; }
-      .wz-card-ozon { border-top: 3px solid __OZON__; }
-      .wz-card-ok { border-top: 3px solid __OK__; }
-      .wz-card-warn { border-top: 3px solid __WARN__; }
-      .wz-card-bad { border-top: 3px solid __BAD__; }
+          /* Плавная смена позиций по вертикали: Wild вниз -> вверх, Zon(e) вверх -> вниз */
+          @keyframes wildFloat {{
+            0%, 100% {{ transform: translateY(3px); }}
+            50% {{ transform: translateY(-3px); }}
+          }}
+          @keyframes zonFloat {{
+            0%, 100% {{ transform: translateY(-3px); }}
+            50% {{ transform: translateY(3px); }}
+          }}
 
-      .wz-card-title {
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: __MUTED__;
-        margin-bottom: 6px;
-      }
-      .wz-card-num {
-        font-size: 22px;
-        font-weight: 700;
-        color: __TEXT__;
-        font-variant-numeric: tabular-nums;
-        line-height: 1.2;
-      }
-      .wz-card-desc {
-        font-size: 12px;
-        color: __MUTED__;
-        margin-top: 6px;
-      }
+          .page-title {{
+            font-size: 18px;
+            font-weight: 600;
+            color: {p["text"]};
+            margin: 0;
+          }}
+          .page-subtitle {{
+            font-size: 12.5px;
+            color: {p["muted"]};
+            margin: 3px 0 0 0;
+          }}
 
-      .wz-sec {
-        font-size: 15px;
-        font-weight: 700;
-        color: __TEXT__;
-        margin: 22px 0 8px 0;
-      }
+          .etl-pill {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 500;
+            background: {p["pill_bg"]};
+            color: {p["pill_text"]};
+            border: 1px solid {p["pill_border"]};
+            backdrop-filter: blur(8px);
+          }}
 
-      /* Вкладки и плавная анимация кнопок */
-      .stTabs [data-baseweb="tab-list"] {
-        gap: 6px;
-        border-bottom: 1px solid __BORDER__;
-        margin-bottom: 8px;
-      }
-      .stTabs [data-baseweb="tab"] {
-        font-size: 12.5px !important;
-        font-weight: 600 !important;
-        color: __MUTED__ !important;
-        padding: 8px 14px !important;
-        border-radius: 7px 7px 0 0 !important;
-        transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease !important;
-      }
-      .stTabs [data-baseweb="tab"]:hover {
-        color: __TEXT__ !important;
-        background-color: rgba(126, 34, 206, 0.06) !important;
-      }
-      .stTabs [aria-selected="true"] {
-        color: __TEXT__ !important;
-      }
+          /* Карточки KPI */
+          .kpi-card {{
+            background: {p["card"]};
+            border: 1px solid {p["border"]};
+            border-radius: 10px;
+            padding: 14px 16px;
+            height: 100%;
+            transition: transform 0.18s ease, border-color 0.18s ease;
+          }}
+          .kpi-card:hover {{
+            transform: translateY(-1px);
+          }}
+          .kpi-card-wb {{ border-top: 3px solid {p["wb"]}; }}
+          .kpi-card-ok {{ border-top: 3px solid {p["ok"]}; }}
+          .kpi-card-warn {{ border-top: 3px solid {p["warn"]}; }}
+          .kpi-card-bad {{ border-top: 3px solid {p["bad"]}; }}
+          .kpi-card-ozon {{ border-top: 3px solid {p["ozon"]}; }}
 
+          .kpi-label {{
+            font-size: 11.5px;
+            font-weight: 600;
+            color: {p["muted"]};
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 6px;
+          }}
+          .kpi-value {{
+            font-size: 24px;
+            font-weight: 700;
+            color: {p["text"]};
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+          }}
+          .kpi-sub {{
+            font-size: 12px;
+            color: {p["muted"]};
+            margin-top: 6px;
+          }}
+
+          /* Заголовки секций */
+          .section-title {{
+            font-size: 15px;
+            font-weight: 600;
+            color: {p["text"]};
+            margin: 22px 0 8px 0;
+          }}
+          .section-note {{
+            font-size: 12px;
+            color: {p["muted"]};
+            margin: -4px 0 12px 0;
+          }}
+
+          /* КНОПКИ «ТВЁРДОЕ СТЕКЛО» (тактильный стеклянный блик и отклик) */
+          .stButton > button,
+          .stDownloadButton > button {{
+            position: relative;
+            overflow: hidden;
+            background: {p["glass_bg"]} !important;
+            color: {p["text"]} !important;
+            border: 1px solid {p["glass_border"]} !important;
+            border-top-color: {p["glass_top"]} !important;
+            border-radius: 10px !important;
+            backdrop-filter: blur(12px) saturate(140%);
+            -webkit-backdrop-filter: blur(12px) saturate(140%);
+            box-shadow: {p["glass_shadow"]} !important;
+            font-weight: 600 !important;
+            font-size: 13px !important;
+            padding: 0.55rem 1rem !important;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow 0.2s ease,
+                        background 0.2s ease,
+                        border-color 0.2s ease !important;
+          }}
+
+          /* Световая полоса блика по стеклу при наведении */
+          .stButton > button::before,
+          .stDownloadButton > button::before {{
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -130%;
+            width: 75%;
+            height: 100%;
+            background: linear-gradient(
+              115deg,
+              transparent 0%,
+              rgba(255, 255, 255, 0.28) 50%,
+              transparent 100%
+            );
+            transform: skewX(-20deg);
+            transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+          }}
+
+          .stButton > button:hover::before,
+          .stDownloadButton > button:hover::before {{
+            left: 140%;
+          }}
+
+          .stButton > button:hover,
+          .stDownloadButton > button:hover {{
+            background: {p["glass_bg_hover"]} !important;
+            transform: translateY(-1.5px);
+            box-shadow: {p["glass_shadow_hover"]} !important;
+          }}
+
+          .stButton > button:active,
+          .stDownloadButton > button:active {{
+            transform: translateY(0.5px) scale(0.985) !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
+          }}
+
+          /* Акцентная стеклянная кнопка (Скачать Excel) */
+          .stDownloadButton > button[kind="primary"],
+          .stButton > button[kind="primary"] {{
+            background: {p["primary_glass_bg"]} !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.26) !important;
+            border-top-color: rgba(255, 255, 255, 0.52) !important;
+          }}
+          .stDownloadButton > button[kind="primary"]:hover,
+          .stButton > button[kind="primary"]:hover {{
+            background: {p["primary_glass_hover"]} !important;
+            color: #FFFFFF !important;
+          }}
+
+          /* Вкладки */
+          .stTabs [data-baseweb="tab-list"] {{
+            gap: 6px;
+            border-bottom: 1px solid {p["border"]};
+          }}
+          .stTabs [data-baseweb="tab"] {{
+            background: transparent;
+            color: {p["muted"]};
+            font-size: 13px;
+            font-weight: 500;
+            padding: 8px 14px;
+            border-radius: 8px 8px 0 0;
+          }}
+          .stTabs [aria-selected="true"] {{
+            color: {p["ozon"]} !important;
+            font-weight: 600;
+          }}
+
+          /* Таблицы */
+          div[data-testid="stDataFrame"] {{
+            background: {p["card"]};
+            border: 1px solid {p["border"]};
+            border-radius: 10px;
+            overflow: hidden;
+          }}
+
+          {ny_css}
+        
+      /* Анимация кнопок, вкладок и карточек */
       .stButton > button,
       .stDownloadButton > button {
-        border-radius: 8px !important;
-        font-weight: 600 !important;
-        font-size: 13px !important;
-        border: 1px solid __BORDER__ !important;
-        background: __CARD__ !important;
-        color: __TEXT__ !important;
         transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
                     box-shadow 0.18s ease,
                     background-color 0.18s ease,
@@ -335,69 +391,63 @@ def inject_styles(dark_mode: bool) -> None:
       .stButton > button:hover,
       .stDownloadButton > button:hover {
         transform: translateY(-1.5px) !important;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
-        border-color: __PRIMARY_BG__ !important;
+        box-shadow: 0 5px 14px rgba(15, 23, 42, 0.09) !important;
       }
       .stButton > button:active,
       .stDownloadButton > button:active {
         transform: translateY(0px) scale(0.985) !important;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06) !important;
+      }
+      .stTabs [data-baseweb="tab"] {
+        transition: background-color 0.15s ease, color 0.15s ease !important;
       }
 
-      .stDownloadButton > button[kind="primary"],
-      .stButton > button[kind="primary"] {
-        background: __PRIMARY_BG__ !important;
-        color: #FFFFFF !important;
-        border: none !important;
-      }
-      .stDownloadButton > button[kind="primary"]:hover,
-      .stButton > button[kind="primary"]:hover {
-        background: __PRIMARY_HOVER__ !important;
-        box-shadow: 0 6px 16px rgba(126, 34, 206, 0.28) !important;
-      }
-      .stDownloadButton > button[kind="primary"]:active,
-      .stButton > button[kind="primary"]:active {
-        transform: translateY(0px) scale(0.985) !important;
-      }
-
-      div[data-testid="stDataFrame"] {
-        background: __CARD__ !important;
-        border: 1px solid __BORDER__ !important;
-        border-radius: 10px !important;
-        overflow: hidden !important;
-      }
     </style>
-    """
-
-    for key, val in palette.items():
-        css = css.replace("__" + key.upper() + "__", val)
-    st.markdown(css, unsafe_allow_html=True)
+        """,
+        unsafe_allow_html=True,
+    )
 
 
+# ==============================================================================
+# 3. АВТОПОИСК ФАЙЛОВ В РЕПОЗИТОРИИ
+# ==============================================================================
 def find_file(keyword: str, suffix: str) -> Optional[Path]:
     base_dir = Path(__file__).resolve().parent
     search_dirs = [
         base_dir,
         base_dir / "data",
         base_dir / "task",
-        base_dir / "wildzone-streamlit-repo" / "data",
+        base_dir.parent / "task",
+        base_dir.parent / "data",
         base_dir / "frontend" / "src" / "data",
+        base_dir.parent / "frontend" / "src" / "data",
     ]
     for folder in search_dirs:
         if not folder.exists():
             continue
         for file_path in folder.iterdir():
-            if file_path.is_file() and file_path.suffix.lower() == suffix and keyword.lower() in file_path.name.lower():
+            if (
+                file_path.is_file()
+                and file_path.suffix.lower() == suffix
+                and keyword.lower() in file_path.name.lower()
+            ):
                 return file_path
     return None
 
 
-def run_etl(wb_df_raw: pd.DataFrame, oz_df_raw: pd.DataFrame, catalog: Dict) -> Tuple[pd.DataFrame, Dict]:
+# ==============================================================================
+# 4. ETL-ПАЙПЛАЙН И РАСЧЁТ 5 МЕТРИК ЮНИТ-ЭКОНОМИКИ
+# ==============================================================================
+def run_etl(
+    wb_df_raw: pd.DataFrame,
+    oz_df_raw: pd.DataFrame,
+    catalog: Dict,
+) -> Tuple[pd.DataFrame, Dict]:
     products = catalog.get("products", [])
     prod_df = pd.DataFrame(products)
     wb_map = prod_df.set_index("wb_id")[["sku", "title", "category", "cost_price", "base_price"]].to_dict("index")
     oz_map = prod_df.set_index("ozon_id")[["sku", "title", "category", "cost_price", "base_price"]].to_dict("index")
 
+    # Wildberries
     wb = wb_df_raw.copy()
     wb.columns = [c.strip().lstrip("\ufeff") for c in wb.columns]
     raw_wb_art = wb["Артикул_WB"].astype(str)
@@ -423,6 +473,7 @@ def run_etl(wb_df_raw: pd.DataFrame, oz_df_raw: pd.DataFrame, catalog: Dict) -> 
     wb["revenue"] = wb["buyouts"] * wb["seller_price"]
     wb["commission_rub"] = (wb["revenue"] * wb["commission_pct"] / 100.0).round(2)
 
+    # Ozon
     oz = oz_df_raw.copy()
     oz.columns = [c.strip().lstrip("\ufeff") for c in oz.columns]
     raw_oz_art = oz["ozon_sku"].astype(str)
@@ -458,6 +509,7 @@ def run_etl(wb_df_raw: pd.DataFrame, oz_df_raw: pd.DataFrame, catalog: Dict) -> 
     unified = pd.concat([wb[cols], oz[cols]], ignore_index=True)
     unified = unified.dropna(subset=["sku"]).sort_values(["marketplace", "sku", "date"]).reset_index(drop=True)
 
+    # 5 метрик юнит-экономики
     unified["total_profit"] = np.where(
         unified["buyouts"] > 0,
         unified["revenue"] - unified["commission_rub"] - unified["logistics_rub"] - unified["buyouts"] * unified["cost_price"],
@@ -499,6 +551,9 @@ def run_etl(wb_df_raw: pd.DataFrame, oz_df_raw: pd.DataFrame, catalog: Dict) -> 
     return unified, etl_report
 
 
+# ==============================================================================
+# 5. ДЕТЕКТОР АНОМАЛИЙ, СВОДКА SKU И ЭКСПОРТ EXCEL
+# ==============================================================================
 def detect_anomalies(df: pd.DataFrame, th: Dict[str, float]) -> pd.DataFrame:
     records: List[Dict] = []
     for r in df.itertuples(index=False):
@@ -608,7 +663,11 @@ def build_sku_summary(df: pd.DataFrame) -> pd.DataFrame:
     ]].rename(columns={"sku": "SKU", "marketplace": "Площадка", "title": "Товар"}).sort_values("Выручка, ₽", ascending=False)
 
 
-def build_excel_bytes(sku_summary: pd.DataFrame, anomalies_df: pd.DataFrame, filtered_df: pd.DataFrame) -> bytes:
+def build_excel_bytes(
+    sku_summary: pd.DataFrame,
+    anomalies_df: pd.DataFrame,
+    filtered_df: pd.DataFrame,
+) -> bytes:
     buffer = io.BytesIO()
     daily_export = filtered_df[[
         "date", "marketplace", "sku", "article", "title",
@@ -646,23 +705,28 @@ def fmt_rub(value: float) -> str:
 def render_kpi(col, label: str, value: str, sub: str, tone: str = "wb"):
     col.markdown(
         f"""
-        <div class="wz-card wz-card-{tone}">
-          <div class="wz-card-title">{label}</div>
-          <div class="wz-card-num">{value}</div>
-          <div class="wz-card-desc">{sub}</div>
+        <div class="kpi-card kpi-card-{tone}">
+          <div class="kpi-label">{label}</div>
+          <div class="kpi-value">{value}</div>
+          <div class="kpi-sub">{sub}</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
+# ==============================================================================
+# 6. ОСНОВНОЕ ПРИЛОЖЕНИЕ
+# ==============================================================================
 def main():
     with st.sidebar:
-        dark_mode = st.toggle("Тёмная тема", value=False)
+        st.markdown("#### Оформление")
+        t1, t2 = st.columns(2)
+        dark_mode = t1.toggle("Тёмная тема", value=False)
+        new_year = t2.toggle("Зима", value=False)
         st.markdown("---")
 
-    inject_styles(dark_mode=dark_mode)
-    logo_uri = get_logo_uri()
+    inject_styles(dark_mode=dark_mode, new_year=new_year)
 
     wb_path = find_file("wb_sales_export", ".csv")
     oz_path = find_file("ozon_sales_export", ".csv")
@@ -769,36 +833,31 @@ def main():
     )
     df = df_all.loc[mask].copy()
 
-    logo_html = (
-        f'<div class="wz-logo-frame"><img src="{logo_uri}" alt="WildZon(e)" /></div>'
-        if logo_uri
-        else '<div class="wz-logo-text-fallback">Wild<span>Zon(e)</span></div>'
-    )
+    # --- Шапка с текстовым логотипом WildZon(e) и рваной подписью ДИКАЯ ЗОНА ---
+    ny_badge = "  ❄" if new_year else ""
     etl_text = (
         f"ETL: {etl_report['total_out']}/{etl_report['total_in']} строк • "
-        f"пробелов: {etl_report['trimmed_spaces']} • потерь: {etl_report['lost_rows']}"
+        f"пробелов очищено: {etl_report['trimmed_spaces']} • потерь: {etl_report['lost_rows']}{ny_badge}"
     )
-    seller_name = catalog.get("seller_name", "Селлер")
-    mp_label = ", ".join(selected_mp) if selected_mp else "Мультимаркетплейс"
-
     st.markdown(
         f"""
-        <div class="wz-header">
-          <div class="wz-header-top">
-            <div class="wz-header-brand">
-              {logo_html}
-              <div class="wz-vdiv"></div>
-              <h1 class="wz-main-title">Бизнес-аналитика и юнит-экономика маркетплейсов</h1>
+        <div class="page-header">
+          <div class="header-left">
+            <div class="wz-logo">
+              <div class="wz-wordmark">
+                <span class="wz-wild">Wild</span><span class="wz-zon">Zon(e)</span>
+              </div>
+              <div class="wz-sub">
+                <span class="wz-sub-w">ДИКАЯ</span><span class="wz-sub-z">ЗОНА</span>
+              </div>
             </div>
-            <div class="wz-seller-box">
-              <div class="wz-seller-name">{seller_name}</div>
-              <div class="wz-seller-mp">({mp_label})</div>
+            <div class="header-divider"></div>
+            <div>
+              <div class="page-title">Бизнес-аналитика и юнит-экономика маркетплейсов</div>
+              <div class="page-subtitle">{catalog.get("seller_name", "Селлер")} • {start_d.strftime("%d.%m.%Y")} — {end_d.strftime("%d.%m.%Y")}</div>
             </div>
           </div>
-          <div class="wz-header-meta">
-            <div class="wz-period-badge">Период: {start_d.strftime("%d.%m.%Y")} — {end_d.strftime("%d.%m.%Y")}</div>
-            <div class="wz-etl-badge">{etl_text}</div>
-          </div>
+          <div class="etl-pill">{etl_text}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -823,6 +882,7 @@ def main():
             type="primary",
         )
 
+    # --- 5 KPI-карточек ---
     total_rev = float(df["revenue"].sum())
     total_orders = int(df["orders"].sum())
     total_buyouts = int(df["buyouts"].sum())
@@ -837,7 +897,7 @@ def main():
 
     k1, k2, k3, k4, k5 = st.columns(5)
     render_kpi(k1, "Выручка", fmt_rub(total_rev), f"Выкупов: {total_buyouts:,} из {total_orders:,}".replace(",", " "), "wb")
-    render_kpi(k2, "Прибыль / 1 выкуп", fmt_rub(avg_unit_profit), "Чистая маржа на 1 ед.", "ok" if avg_unit_profit >= 250 else "warn")
+    render_kpi(k2, "Прибыль / 1 выкуп", fmt_rub(avg_unit_profit), "Чистая маржа на единицу", "ok" if avg_unit_profit >= 250 else "warn")
     render_kpi(k3, "Доля выкупа", f"{buyout_rate:.1f}%", f"Возвраты: {return_rate:.1f}% ({total_returns} шт)", "bad" if return_rate >= thresholds["max_return_rate_pct"] else "wb")
     render_kpi(
         k4,
@@ -854,7 +914,8 @@ def main():
         "bad" if (avg_price_idx > thresholds["price_index_max"] or avg_price_idx < thresholds["price_index_min"]) else "ozon",
     )
 
-    st.markdown('<div class="wz-sec">Динамика показателей по площадкам (₽)</div>', unsafe_allow_html=True)
+    # --- Графики динамики ---
+    st.markdown('<div class="section-title">Динамика показателей</div>', unsafe_allow_html=True)
     daily = df.groupby("date", as_index=False).agg(
         orders=("orders", "sum"), buyouts=("buyouts", "sum"),
         returns=("returns", "sum"), stock=("stock", "sum"),
@@ -864,19 +925,19 @@ def main():
     daily["return_rate"] = np.where(daily["orders"] > 0, daily["returns"] / daily["orders"] * 100.0, 0.0)
     rev_mp = df.pivot_table(index="date", columns="marketplace", values="revenue", aggfunc="sum", fill_value=0.0).reset_index()
 
-    chart_bg = "#181F2C" if dark_mode else "#FFFFFF"
-    chart_grid = "#283244" if dark_mode else "#E2E8F0"
-    chart_font = "#CBD5E1" if dark_mode else "#475569"
-    wb_color = "#9333EA" if dark_mode else "#7E22CE"
-    oz_color = "#2563EB" if dark_mode else "#005BFF"
+    chart_bg = "#161D27" if dark_mode else "#FFFFFF"
+    chart_grid = "#263040" if dark_mode else "#E5E7EB"
+    chart_font = "#C9D1D9" if dark_mode else "#374151"
+    wb_color = "#A855F7" if dark_mode else "#7E22CE"
+    oz_color = "#3B82F6" if dark_mode else "#005BFF"
 
     base_layout = dict(
         template="plotly_dark" if dark_mode else "plotly_white",
-        height=330,
-        margin=dict(l=14, r=14, t=28, b=14),
+        height=320,
+        margin=dict(l=12, r=12, t=24, b=12),
         paper_bgcolor=chart_bg,
         plot_bgcolor=chart_bg,
-        font=dict(family="Inter, sans-serif", color=chart_font, size=12),
+        font=dict(color=chart_font, size=12),
         xaxis=dict(gridcolor=chart_grid),
         yaxis=dict(gridcolor=chart_grid),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
@@ -884,7 +945,7 @@ def main():
     )
 
     tab_rev, tab_ord, tab_price, tab_ret, tab_stock = st.tabs([
-        "Выручка", "Заказы", "Индекс цен", "Возвраты", "Остатки"
+        "Выручка (WB vs Ozon)", "Заказы и выкупы", "Индекс цен", "Выкуп и возвраты (%)", "Остатки"
     ])
 
     with tab_rev:
@@ -906,7 +967,7 @@ def main():
 
     with tab_price:
         fig = go.Figure()
-        fig.add_trace(go.Scatter(x=daily["date"], y=daily["price_index"], name="Индекс цен", mode="lines+markers", line=dict(color=oz_color, width=2.2)))
+        fig.add_trace(go.Scatter(x=daily["date"], y=daily["price_index"], name="Индекс цен", mode="lines+markers", line=dict(color=oz_color, width=2.4)))
         fig.add_hline(y=thresholds["price_index_max"], line_dash="dash", line_color="#EF4444", annotation_text=f"Макс {thresholds['price_index_max']:.2f}")
         fig.add_hline(y=thresholds["price_index_min"], line_dash="dash", line_color="#F59E0B", annotation_text=f"Мин {thresholds['price_index_min']:.2f}")
         fig.update_layout(**base_layout, yaxis_title="Индекс цен")
@@ -922,13 +983,14 @@ def main():
 
     with tab_stock:
         fig = go.Figure()
-        fig.add_trace(go.Scatter(x=daily["date"], y=daily["stock"], name="Остаток, шт", fill="tozeroy", line=dict(color=oz_color, width=2.2), fillcolor="rgba(37,99,235,0.12)"))
+        fig.add_trace(go.Scatter(x=daily["date"], y=daily["stock"], name="Остаток, шт", fill="tozeroy", line=dict(color=oz_color, width=2.2), fillcolor="rgba(59,130,246,0.12)"))
         fig.update_layout(**base_layout, yaxis_title="Остаток, шт")
         st.plotly_chart(fig, use_container_width=True)
 
+    # --- Журнал аномалий ---
     crit_cnt = int((anomalies_df["Критичность"] == "Критическая").sum()) if not anomalies_df.empty else 0
     st.markdown(
-        f'<div class="wz-sec">Журнал аномалий — найдено {len(anomalies_df)} (критических: {crit_cnt})</div>',
+        f'<div class="section-title">Журнал аномалий — найдено {len(anomalies_df)} (критических: {crit_cnt})</div>',
         unsafe_allow_html=True,
     )
     f1, f2 = st.columns([2, 2])
@@ -951,7 +1013,12 @@ def main():
             height=300,
         )
 
-    st.markdown('<div class="wz-sec">Сводка юнит-экономики по SKU</div>', unsafe_allow_html=True)
+    # --- Сводная таблица по SKU ---
+    st.markdown('<div class="section-title">Сводка юнит-экономики по SKU</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="section-note">Цифры на экране и в выгрузке Excel (.xlsx) полностью совпадают.</div>',
+        unsafe_allow_html=True,
+    )
     st.dataframe(
         sku_summary,
         use_container_width=True,
